@@ -1,65 +1,194 @@
-import Image from "next/image";
+"use client";
+
+import { FormEvent, useState } from "react";
+import { useMutation } from "convex/react";
+import { api } from "../convex/_generated/api";
+
+const leafRows = Array.from({ length: 10 }, (_, index) => index);
+const songRows = Array.from({ length: 3 }, (_, index) => index);
 
 export default function Home() {
-  return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+  const [attendance, setAttendance] = useState<"yes" | "no" | null>(null);
+  const [submitted, setSubmitted] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState("");
+  const submitRsvp = useMutation(api.rsvps.submit);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+
+    if (!attendance) {
+      setError("Selecciona si podrás asistir.");
+      return;
+    }
+
+    const formData = new FormData(event.currentTarget);
+    const name = String(formData.get("name") ?? "").trim();
+    const guestsValue = Number(formData.get("guests") ?? 0);
+    const diet = String(formData.get("diet") ?? "").trim();
+    const songs = songRows
+      .map((row) => String(formData.get(`song-${row + 1}`) ?? "").trim())
+      .filter(Boolean);
+
+    if (!name) {
+      setError("Escribe tu nombre.");
+      return;
+    }
+
+    setIsSubmitting(true);
+
+    try {
+      await submitRsvp({
+        attendance,
+        name,
+        guests: Number.isFinite(guestsValue) ? Math.max(0, guestsValue) : 0,
+        diet,
+        songs,
+      });
+      setSubmitted(true);
+    } catch (caughtError) {
+      setError(
+        caughtError instanceof Error
+          ? caughtError.message
+          : "No se pudo enviar la respuesta. Intenta de nuevo.",
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  if (submitted) {
+    return (
+      <main className="flex min-h-screen w-full items-start justify-center bg-[#ededeb] text-[#5a5a5a] sm:py-6">
+        <section className="story-page success-page" aria-live="polite">
+          <DecorativeLeaves />
+          <h1 className="success-title">Respuestas enviadas</h1>
+        </section>
       </main>
-    </div>
+    );
+  }
+
+  return (
+    <main className="flex min-h-screen w-full items-start justify-center bg-[#ededeb] text-[#565656] sm:py-6">
+      <section className="story-page invite-page">
+        <DecorativeLeaves />
+
+        <header className="invite-header">
+          <div className="rule rule-left" aria-hidden="true" />
+          <p className="save-date">APARTA LA FECHA</p>
+          <div className="rule rule-right" aria-hidden="true" />
+        </header>
+
+        <h1 className="couple-name">Catalina &amp; Sergio</h1>
+        <div className="flourish" aria-hidden="true">
+          <span />
+        </div>
+
+        <form className="rsvp-form" onSubmit={handleSubmit}>
+          <h2>CONFIRMAR ASISTENCIA</h2>
+          <p className="deadline">Confirma antes del 31 de octubre</p>
+
+          <fieldset className="attendance-group" aria-label="Confirmar asistencia">
+            <button
+              className={attendance === "yes" ? "choice active" : "choice"}
+              type="button"
+              disabled={isSubmitting}
+              onClick={() => setAttendance("yes")}
+            >
+              CONFIRMO
+            </button>
+            <button
+              className={attendance === "no" ? "choice active" : "choice"}
+              type="button"
+              disabled={isSubmitting}
+              onClick={() => setAttendance("no")}
+            >
+              NO PUEDO IR
+            </button>
+          </fieldset>
+
+          <div className="fields" aria-label="Información de asistencia">
+            <label className="field">
+              <span>Nombre:</span>
+              <input
+                name="name"
+                type="text"
+                autoComplete="name"
+                disabled={isSubmitting}
+                placeholder="Tu nombre"
+              />
+            </label>
+
+            <label className="field">
+              <span>Invitados:</span>
+              <input
+                name="guests"
+                type="number"
+                min="0"
+                inputMode="numeric"
+                defaultValue={0}
+                disabled={isSubmitting}
+                placeholder="0"
+              />
+            </label>
+
+            <label className="field field-wide">
+              <span>Dieta:</span>
+              <input
+                name="diet"
+                type="text"
+                disabled={isSubmitting}
+                placeholder="Alergias o restricciones"
+              />
+            </label>
+          </div>
+
+          <div className="songs">
+            <p>
+              Escribenos qué canciones te
+              gustaría escuchar en la boda
+            </p>
+            {songRows.map((row) => (
+              <label key={row} className="song-row">
+                <span>{row + 1}</span>
+                <input
+                  type="text"
+                  name={`song-${row + 1}`}
+                  aria-label={`Canción ${row + 1}`}
+                  disabled={isSubmitting}
+                />
+              </label>
+            ))}
+          </div>
+
+          <button className="send-button" type="submit" disabled={isSubmitting}>
+            {isSubmitting ? "ENVIANDO" : "ENVIAR"}
+          </button>
+          {error ? (
+            <p className="form-error" role="alert">
+              {error}
+            </p>
+          ) : null}
+        </form>
+      </section>
+    </main>
+  );
+}
+
+function DecorativeLeaves() {
+  return (
+    <>
+      <div className="botanical botanical-left" aria-hidden="true">
+        {leafRows.map((row) => (
+          <span key={row} />
+        ))}
+      </div>
+      <div className="botanical botanical-right" aria-hidden="true">
+        {leafRows.map((row) => (
+          <span key={row} />
+        ))}
+      </div>
+    </>
   );
 }
